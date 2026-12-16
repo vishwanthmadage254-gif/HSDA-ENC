@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.exe
+hsda2/console/dist*/
+hsda2/console/build/
+hsda2/keys/keys_*.json
+*.spec

@@ -1,0 +1,237 @@
+=====================================================================
+ HSDA PROJECT - ALL COMMANDS, VALUES AND IP ADDRESSES (cheat sheet)
+=====================================================================
+Project folder : E:\PROJECT\hsda2
+Where to type  : [LAPTOP] = Windows PowerShell on your PC
+                 [PI]     = SSH window / terminal on the Raspberry Pi
+                 [BOARD]  = run from the laptop, talks to an ESP32
+
+Replace anything in <angle brackets> with your real value.
+Your own values - fill these in and keep the sheet:
+   Pi username ........ <username>        (example: pi)
+   Pi password ........ <your password>
+   Board A COM port ... <COM__>           (classic ESP32, node A)
+   Board B COM port ... COM15             (ESP32-S3, node B - from your screen)
+
+
+---------------------------------------------------------------------
+ 1. NETWORK VALUES (pick ONE mode)
+---------------------------------------------------------------------
+MODE 1 - Pi makes its own Wi-Fi (recommended, IP never changes)
+   Wi-Fi name (SSID) ..... HSDA-Net
+   Wi-Fi password ........ hsda12345        (change it if you like, 8+ characters)
+   Pi IP address ......... 10.42.0.1        (always the same)
+   Relay URL ............. http://10.42.0.1:5000
+   Pi SSH ................ ssh <username>@10.42.0.1
+   Laptops and both ESP32s must join HSDA-Net.
+   Laptops have no internet while joined to it.
+
+MODE 2 - Phone hotspot (IP can change every time)
+   Wi-Fi name / password . your phone hotspot (must be 2.4 GHz)
+   Pi IP address ......... run  hostname -I  on the Pi; example seen so far: 10.37.136.159
+   Relay URL ............. http://<PI_IP>:5000
+   Board IPs seen ........ 10.37.136.150 (board B joined the hotspot)
+   If the Pi IP changes: edit "pi" in both config files and push both boards again.
+
+WRONG values to avoid
+   10.69.21.58 ........... old placeholder from the original guide, NOT your network
+   https://... ........... the relay is plain  http://  (never https)
+   raspberrypi.local ..... does not work inside the ESP32 config; use the numeric IP
+
+Fixed ports
+   Relay / dashboard ..... 5000
+   Console app (local) ... 8765 and up (picked automatically)
+
+
+---------------------------------------------------------------------
+ 2. FILES AND WHERE THEY GO
+---------------------------------------------------------------------
+ESP32 board A  <- firmware\main.py, firmware\hsda_lib.py, firmware\config_A.json (as config.json), keys\keys_A.json (as keys.json)
+ESP32 board B  <- firmware\main.py, firmware\hsda_lib.py, firmware\config_B.json (as config.json), keys\keys_B.json (as keys.json)
+Raspberry Pi   <- ONLY pi\relay_server.py and pi\dashboard.html   (NEVER the key files)
+Both laptops   <- console\dist_new2\HSDA-Console.exe  (newest build; older ones in dist and dist_new)
+Stays on PC    <- tools\keygen2.py, keys\, tests\
+
+Config file values (edit firmware\config_A.json and config_B.json):
+   "ssid"      : the Wi-Fi name from section 1
+   "password"  : the Wi-Fi password from section 1
+   "pi"        : the Pi IP from section 1
+   "port"      : 5000
+   Board A     : "led_kind": "gpio",     "led_pin": 2
+   Board B     : "led_kind": "neopixel", "led_pin": 48     (try 38 if the LED stays dark)
+   "poll_ms"   : 400
+
+
+---------------------------------------------------------------------
+ 3. ONE-TIME TOOL INSTALL
+---------------------------------------------------------------------
+[LAPTOP]  pip install mpremote esptool flask
+
+
+---------------------------------------------------------------------
+ 4. ESP32 BOARDS
+---------------------------------------------------------------------
+Find the COM port: Device Manager -> Ports (COM & LPT)
+
+Check MicroPython is on a board:
+[BOARD]  mpremote connect <COM__> exec "print('hello')"
+
+Install MicroPython (only if the check fails). Download from micropython.org/download:
+   classic ESP32 = ESP32_GENERIC     ESP32-S3-N16R8 = ESP32_GENERIC_S3 (SPIRAM_OCT)
+[BOARD]  esptool --chip esp32   --port <COM__> erase_flash
+[BOARD]  esptool --chip esp32   --port <COM__> write_flash -z 0x1000 <esp32 file>.bin
+[BOARD]  esptool --chip esp32s3 --port COM15   erase_flash
+[BOARD]  esptool --chip esp32s3 --port COM15   write_flash -z 0x0 <esp32s3 file>.bin
+(S3 not detected: hold the BOOT button while plugging it in.)
+
+Push firmware + config + keys (type the  .\  in PowerShell):
+[LAPTOP]  cd E:\PROJECT\hsda2\tools
+[LAPTOP]  .\push_board.bat <COM__> A
+[LAPTOP]  .\push_board.bat COM15 B
+
+Look at what a board prints (leave with Ctrl+X):
+[BOARD]  mpremote connect <COM__> repl
+         Expected:  HSDA_READY:{"node": "A", ... "wifi": true, "ip": "..."}
+         Type  PING  + Enter while it runs -> it answers  PONG:{...}
+
+See which Pi IP a board has stored (no password shown):
+[BOARD]  mpremote connect <COM__> exec "import json; print(json.load(open('config.json'))['pi'])"
+
+List the files on a board:
+[BOARD]  mpremote connect <COM__> fs ls
+
+Close Thonny / any serial monitor before using a COM port.
+Close "mpremote repl" (Ctrl+X) before opening HSDA-Console.
+
+
+---------------------------------------------------------------------
+ 5. RASPBERRY PI - FIRST SETUP
+---------------------------------------------------------------------
+Find the Pi IP:
+[PI]      hostname -I
+[LAPTOP]  ping raspberrypi.local
+
+Log in:
+[LAPTOP]  ssh <username>@<PI_IP>
+
+Install Flask (use apt, not pip):
+[PI]      sudo apt update
+[PI]      sudo apt install -y python3-flask
+[PI]      python3 -c "import flask; print('flask ok')"
+
+Copy the two files (run in a NEW PowerShell window on the laptop):
+[LAPTOP]  ssh <username>@<PI_IP> mkdir -p hsda
+[LAPTOP]  scp E:\PROJECT\hsda2\pi\relay_server.py E:\PROJECT\hsda2\pi\dashboard.html <username>@<PI_IP>:~/hsda/
+[PI]      ls ~/hsda          (must show only dashboard.html and relay_server.py)
+
+Run the relay (Ctrl+C stops it):
+[PI]      cd ~/hsda
+[PI]      python3 relay_server.py
+
+Open the dashboard on a laptop:   http://<PI_IP>:5000
+Health check:                     http://<PI_IP>:5000/api/health   -> {"ok":true,...}
+Zero-key badge must say 0.
+
+
+---------------------------------------------------------------------
+ 6. MODE 1 SETUP - PI AS ITS OWN WI-FI (do with monitor + keyboard on the Pi)
+---------------------------------------------------------------------
+[PI]  sudo raspi-config nonint do_wifi_country <country code, e.g. IN>
+[PI]  sudo nmcli device wifi hotspot ifname wlan0 ssid HSDA-Net password "hsda12345"
+[PI]  sudo nmcli connection modify Hotspot connection.autoconnect yes
+[PI]  sudo nmcli connection modify Hotspot 802-11-wireless.band bg
+[PI]  sudo nmcli connection up Hotspot
+[PI]  hostname -I                      (must include 10.42.0.1)
+
+If it errors about dnsmasq:  sudo apt install dnsmasq-base
+
+Check the hotspot settings:
+[PI]  sudo nmcli connection show Hotspot | grep -E "ssid|psk|key-mgmt"
+[PI]  sudo nmcli -s -g 802-11-wireless-security.psk connection show Hotspot     (shows the password)
+
+Joining from Windows: if it asks for an 8-digit PIN, click
+   "Connect using a security key instead"  and type the Wi-Fi password.
+Manual add: Settings -> Network & internet -> Wi-Fi -> Manage known networks -> Add network
+   (name HSDA-Net, WPA2-Personal AES, your password).
+
+Then in firmware\config_A.json and config_B.json:
+   "ssid": "HSDA-Net", "password": "hsda12345", "pi": "10.42.0.1"
+and run .\push_board.bat for both boards once.
+Console relay box: http://10.42.0.1:5000
+
+
+---------------------------------------------------------------------
+ 7. MODE 2 ALTERNATIVE - STATIC IP ON THE PI (only if the network range stays the same)
+---------------------------------------------------------------------
+[PI]  hostname -I                        (current address)
+[PI]  ip route | grep default            (number after "via" = gateway)
+[PI]  sudo nmtui
+      -> Edit a connection -> your Wi-Fi -> IPv4 CONFIGURATION: Manual -> Show
+         Addresses : <address>/24        (example 192.168.43.200/24)
+         Gateway   : <gateway>
+         DNS       : <gateway>, 8.8.8.8
+      -> OK -> Back -> Activate a connection -> deactivate then activate
+      Log in again with the NEW address. Undo: set IPv4 back to Automatic.
+
+
+---------------------------------------------------------------------
+ 8. RELAY AUTO-START AT BOOT (optional)
+---------------------------------------------------------------------
+[PI]  sudo nano /etc/systemd/system/hsda-relay.service
+      (paste the unit text from PI_SETUP.md, change "pi" to your username in 3 places)
+[PI]  sudo systemctl daemon-reload
+[PI]  sudo systemctl enable --now hsda-relay
+[PI]  systemctl status hsda-relay
+[PI]  journalctl -u hsda-relay -f          (live log, Ctrl+C to leave)
+[PI]  sudo systemctl restart hsda-relay    (clears all messages)
+[PI]  sudo systemctl stop hsda-relay
+
+
+---------------------------------------------------------------------
+ 9. LAPTOP APP (HSDA-Console.exe)
+---------------------------------------------------------------------
+ 1. Plug the board into this laptop (A -> Laptop A, B -> Laptop B).
+ 2. Double-click HSDA-Console.exe.
+ 3. Press Auto-detect (wait ~5 s)  - or pick the COM port and press Connect (wait ~20 s).
+ 4. Relay box:  http://<PI_IP>:5000   -> press Set   (wait ~5 s).
+ 5. Chips must be green: token, Wi-Fi, relay.  Hover the relay chip to see the error if red.
+No hardware: Load keys...  (keys\keys_A.json / keys_B.json) -> choose A or B -> Software token.
+
+Rebuild the exe after editing console_app.py / console_ui.html:
+[LAPTOP]  cd E:\PROJECT\hsda2\console
+[LAPTOP]  python -m PyInstaller --noconfirm --clean --onefile --noconsole --name HSDA-Console --distpath dist_new3 --paths ..\firmware --add-data "console_ui.html;." console_app.py
+(Close any running HSDA-Console.exe first, or use a new --distpath folder.)
+
+Dashboard edits: edit pi\dashboard.html, test with  python relay_server.py  (browser Ctrl+F5), then
+[LAPTOP]  scp E:\PROJECT\hsda2\pi\dashboard.html <username>@<PI_IP>:~/hsda/
+
+
+---------------------------------------------------------------------
+ 10. TEST ON YOUR PC WITHOUT HARDWARE
+---------------------------------------------------------------------
+[LAPTOP]  cd E:\PROJECT\hsda2\pi
+[LAPTOP]  python relay_server.py            (dashboard: http://127.0.0.1:5000)
+Open HSDA-Console.exe twice -> relay http://127.0.0.1:5000 -> Load keys -> Software token A / B.
+Unit tests:
+[LAPTOP]  cd E:\PROJECT\hsda2\tests
+[LAPTOP]  python test_all.py                (expect: 0 failures)
+New keys (only if you want fresh ones, then push both boards again):
+[LAPTOP]  cd E:\PROJECT\hsda2\keys
+[LAPTOP]  python ..\tools\keygen2.py .
+
+
+---------------------------------------------------------------------
+ 11. QUICK FAULT FINDER
+---------------------------------------------------------------------
+"push_board.bat is not recognized"   -> type  .\push_board.bat  (with .\ )
+push_board FAILED                    -> wrong COM, port busy, or no MicroPython
+Auto-detect finds nothing            -> close mpremote/Thonny, push again, wait for Wi-Fi join (up to 15 s)
+TX error: relay unreachable ETIMEDOUT-> wrong "pi" IP on the board, relay not running, or different network
+Relay chip red (laptop)              -> URL must be http://, correct IP, laptop on same Wi-Fi; hover chip for reason
+Token dots grey on dashboard         -> board cannot reach the Pi (check "pi" IP and Wi-Fi)
+Everything rejected                  -> wrong keys on a board (A needs keys_A, B needs keys_B)
+"Failed to fetch" in the console     -> app background process stopped; close and reopen the exe
+Zero-key badge not 0                 -> delete any .json/.pem/.key or "key"-named file in ~/hsda
+ModuleNotFoundError: flask           -> sudo apt install -y python3-flask
+Port 5000 busy                       -> sudo systemctl stop hsda-relay   (or: ss -ltnp | grep 5000)
+Pi IP changed                        -> use MODE 1 (section 6)

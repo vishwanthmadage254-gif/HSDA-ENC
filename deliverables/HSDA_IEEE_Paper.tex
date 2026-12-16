@@ -1,0 +1,125 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+
+\begin{document}
+
+\title{Hardware-Isolated Homomorphic Signed Data Aggregation for Industrial Telemetry Using ESP32 Tokens and Raspberry Pi}
+
+\author{
+\IEEEauthorblockN{1\textsuperscript{st} Vishwanath Madage}
+\IEEEauthorblockA{\textit{Dept. of ECE}\\
+\textit{RV College of Engineering}\\
+Bengaluru, India\\
+1RV24EC248}
+\and
+\IEEEauthorblockN{2\textsuperscript{nd} Nishank R}
+\IEEEauthorblockA{\textit{Dept. of ECE}\\
+\textit{RV College of Engineering}\\
+Bengaluru, India\\
+1RV24EC138}
+\and
+\IEEEauthorblockN{3\textsuperscript{rd} Someshwar H T}
+\IEEEauthorblockA{\textit{Dept. of ECE}\\
+\textit{RV College of Engineering}\\
+Bengaluru, India\\
+1RV24EC212}
+\and
+\IEEEauthorblockN{4\textsuperscript{th} Vaishnav S}
+\IEEEauthorblockA{\textit{Dept. of EEE}\\
+\textit{RV College of Engineering}\\
+Bengaluru, India\\
+1RV24EE056}
+}
+
+\maketitle
+
+\begin{abstract}
+Industrial Internet of Things (IIoT) deployments frequently outsource telemetry aggregation to untrusted cloud or edge relays. Conventional symmetric ciphers such as AES require the relay to decrypt data before computing sums, exposing plaintext and keys, whereas classical additive homomorphic cryptosystems such as 2048-bit Paillier incur heavy modular exponentiation and 512-byte ciphertexts per value that overwhelm microcontrollers. This paper presents HSDA v2, a bidirectional five-node hardware-token prototype combining Classic ESP32 and ESP32-S3 microcontrollers with a zero-key Raspberry Pi 4 relay. Operating over the Signed Finite Field modulo 65537, HSDA v2 employs eight-slot randomized nullspace matrix encryption with a linear homomorphic integrity signature and HMAC-SHA256 plus monotonic sequence authentication on forwarded packets. An integrated live attacker console empirically exposes hyperplane forgery on baseline linear signatures and verifies v2 rejection. Live benchmarking against a real 2048-bit Paillier node on a secondary Ubuntu laptop demonstrates 32 times smaller ciphertexts (16 bytes versus 512 bytes) and over 190 times faster encryption while achieving sub-10-microsecond blind aggregation with zero key files on the cloud relay.
+\end{abstract}
+
+\begin{IEEEkeywords}
+homomorphic encryption, industrial telemetry, signed finite field, ESP32 hardware token, Raspberry Pi 4, tamper-evident aggregation, Paillier benchmark
+\end{IEEEkeywords}
+
+\section{Introduction}
+Modern industrial monitoring, smart-grid metering, and biomedical sensor networks aggregate signed numeric readings across distributed edge nodes. Outsourcing aggregation to a cloud relay introduces a fundamental security tension: symmetric encryption such as AES-128 protects data in transit but forces the relay to hold decryption keys before summing readings, whereas homomorphic encryption (HE) permits blind computation on ciphertext~\cite{rivest1978} but is inherently malleable and computationally expensive on embedded microcontrollers.
+
+Classical additive HE schemes such as 2048-bit Paillier~\cite{paillier1999} require 4096-bit modular exponentiation and produce 512-byte ciphertexts per scalar, while lattice-based Fully Homomorphic Encryption (FHE)~\cite{gentry2009} exceeds the RAM and compute envelope of 240\,MHz IoT devices. Motivated by the matrix-based Homomorphic Signed Data Aggregation (HSDA) scheme of Chethana and Padmaja~\cite{chethana2021}, we engineer a complete bidirectional hardware-isolated prototype (HSDA v2) and evaluate its real-world security and efficiency.
+
+\section{System Architecture}
+The prototype separates trusted edge zones from an untrusted Raspberry Pi 4 relay operating a dedicated 2.4\,GHz Wi-Fi network (\texttt{HSDA-Net}, \texttt{10.42.0.1:5000}), as shown in Fig.~\ref{fig:arch}. Neither laptop nor the Raspberry Pi 4 stores cryptographic keys; Node A (Classic ESP32) and Node B (ESP32-S3-N16R8) hold isolated directional key sets in flash memory. A secondary Ubuntu laptop executes a live 2048-bit Paillier web dashboard for direct comparison.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig1_architecture.png}
+\caption{Bidirectional five-node HSDA v2 hardware-token pipeline and secondary Ubuntu Paillier-2048 comparison node.}
+\label{fig:arch}
+\end{figure}
+
+\section{Mathematical Formulation}
+Using Fermat prime $p = 2^{16} + 1 = 65537$, signed integers $x \in [-32768, 32768]$ map into $[0, 65536]$ via:
+\begin{equation}
+g = x \bmod 65537, \quad x' = \begin{cases} g' - 65537 & \text{if } g' > 32768 \\ g' & \text{otherwise.} \end{cases}
+\end{equation}
+Each plaintext vector carries four data slots, a hardware random nonce $R \in [1, 30000]$, and a linear signature $S$:
+\begin{equation}
+Q = [g_1, g_2, g_3, g_4, R, S], \quad S = (g_1 + 2g_2 + 3g_3 + 4g_4 + 5R) \bmod 65537.
+\end{equation}
+In hardened v2, offline keygen samples a random invertible $8\times 8$ matrix $M$ and $N = M^{-1} \bmod p$, partitioning $A = M[:6]$, $F = M[6:]$, and $D = N[:, :6]$ such that $A D = I_6$ and $F D = 0 \pmod{p}$. With a fresh random $t \in \mathbb{Z}_p^2$:
+\begin{equation}
+C = (Q A + t F) \bmod 65537, \quad Q' = C D \bmod 65537.
+\end{equation}
+The zero-key Pi 4 relay executes blind addition $(C_1 + C_2) \bmod p$ and scalar multiplication $(k C) \bmod p$. Forwarded v2 packets carry an 8-byte truncated HMAC-SHA256 tag over routing headers, $(\text{boot}, \text{seq})$, and $C$.
+
+\section{Security Analysis and Experimental Results}
+All 23 automated checks in \texttt{tests/test\_all.py} pass with zero failures. Naive and random tampering fail $S$ with probability $1 - 1/65537$ on both v1 and v2. Because $S$ is linear, capturing $5$ (v1) or $7$ (v2) independent ciphertexts enables Gaussian-elimination hyperplane forgery on v1; v2 forwarded packets block forgery (\texttt{MAC\_FAIL}) and replay (\texttt{REPLAY}), triggering the ESP32-S3 Red LED and Console Quarantine Banner (Fig.~\ref{fig:sec}). Standard HMAC cannot survive blind addition, so aggregated packets rely on $S$. Table~\ref{tab:perf} and Fig.~\ref{fig:perf} summarize our live benchmark against 2048-bit Paillier on Ubuntu.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig3_security_matrix.png}
+\caption{Security and capability comparison matrix across AES-128, Paillier-2048, HSDA v1, and HSDA v2.}
+\label{fig:sec}
+\end{figure}
+
+\begin{table}[t]
+\caption{Measured Performance: HSDA v2 vs. Paillier-2048 and AES-128}
+\label{tab:perf}
+\centering
+\begin{tabular}{lccc}
+\toprule
+Metric & HSDA v2 (ESP32/Pi4) & Paillier-2048 (Ubuntu) & AES-128 \\
+\midrule
+Keygen & $<5$\,ms & 219--493\,ms & $<1$\,ms \\
+Encrypt (1 val) & $\sim 0.35$\,ms & 67.84\,ms & $\sim 0.05$\,ms \\
+Blind Add & $\sim 2$--$8\,\mu$s & $32.30\,\mu$s & No \\
+Decrypt & $\sim 0.35$\,ms & 66.46\,ms & $\sim 0.05$\,ms \\
+Ciphertext Size & 16\,B & 512\,B (32$\times$) & 16\,B \\
+Tamper Check & $S$ + HMAC + seq & None (malleable) & GCM/MAC \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig2_performance_comparison.png}
+\caption{Measured raw ciphertext size (a) and execution latency (b) comparing HSDA v2 (ESP32/Pi 4) against live Paillier-2048 (Ubuntu x86).}
+\label{fig:perf}
+\end{figure}
+
+\section{Conclusion and Future Work}
+HSDA v2 delivers practical MCU-speed blind aggregation, $32\times$ smaller ciphertexts, and over $190\times$ faster encryption than live 2048-bit Paillier on an x86 laptop, while providing tamper-evident verification and replay/forgery defense on forwarded traffic. Future work includes a 32-bit prime modulus, linearly homomorphic MACs for aggregated packets, TLS mutual authentication, and non-volatile flash replay state.
+
+\begin{thebibliography}{6}
+\bibitem{chethana2021} G. Chethana and K. V. Padmaja, ``A novel secure biomedical data aggregation using fully homomorphic encryption in WSN,'' \emph{Indonesian J. Elect. Eng. Comput. Sci.}, vol. 24, no. 1, pp. 428--443, Oct. 2021.
+\bibitem{paillier1999} P. Paillier, ``Public-key cryptosystems based on composite degree residuosity classes,'' in \emph{Proc. EUROCRYPT}, LNCS, vol. 1592, Springer, 1999, pp. 223--238.
+\bibitem{rivest1978} R. L. Rivest, L. Adleman, and M. L. Dertouzos, ``On data banks and privacy homomorphisms,'' in \emph{Foundations of Secure Computation}. New York: Academic Press, 1978, pp. 169--179.
+\bibitem{gentry2009} C. Gentry, ``Fully homomorphic encryption using ideal lattices,'' in \emph{Proc. 41st ACM STOC}, 2009, pp. 169--178.
+\bibitem{acar2018} A. Acar, H. Aksu, A. S. Uluagac, and M. Conti, ``A survey on homomorphic encryption schemes: Theory and implementation,'' \emph{ACM Comput. Surv.}, vol. 51, no. 4, Art. 79, Jul. 2018.
+\bibitem{castelluccia2005} C. Castelluccia, E. Mykletun, and G. Tsudik, ``Efficient aggregation of encrypted data in wireless sensor networks,'' in \emph{Proc. MobiQuitous}, 2005, pp. 109--117.
+\end{thebibliography}
+
+\end{document}

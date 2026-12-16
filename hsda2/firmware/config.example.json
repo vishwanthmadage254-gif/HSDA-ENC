@@ -1,0 +1,1 @@
+{"ssid": "YOUR_WIFI", "password": "YOUR_PASSWORD", "pi": "10.69.21.58", "port": 5000, "led_kind": "gpio", "led_pin": 2, "poll_ms": 400}

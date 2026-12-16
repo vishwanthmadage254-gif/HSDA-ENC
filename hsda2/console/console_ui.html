@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HSDA Console</title>
+<style>
+:root{
+  --bg:#070b16; --panel:rgba(17,26,46,.8); --line:rgba(120,150,210,.18); --text:#e6edf9; --mute:#8b9bb8;
+  --cyan:#38bdf8; --green:#34d399; --amber:#fbbf24; --red:#f87171; --violet:#a78bfa;
+  --accent:var(--cyan);
+  --mono:ui-monospace,SFMono-Regular,Consolas,Menlo,monospace;
+}
+body.nodeB{--accent:var(--violet)}
+*{box-sizing:border-box}
+html{color-scheme:dark}
+body{margin:0;font-family:'Segoe UI',system-ui,sans-serif;color:var(--text);min-height:100vh;
+  background:radial-gradient(1100px 560px at 8% -12%,#12315a 0%,transparent 60%),radial-gradient(900px 500px at 100% 0%,#2a1b5c 0%,transparent 55%),var(--bg)}
+body.alarm::after{content:"";position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 0 4px var(--red),inset 0 0 90px rgba(248,113,113,.5);animation:fade 1.6s forwards;z-index:50}
+@keyframes fade{from{opacity:1}to{opacity:0}}
+header{display:flex;align-items:center;gap:14px;padding:14px 22px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.logo{width:40px;height:40px;border-radius:11px;background:linear-gradient(135deg,var(--accent),#6366f1);display:grid;place-items:center;font-weight:800;color:#06101f;font-size:18px;transition:.4s}
+h1{font-size:18px;margin:0}.sub{font-size:12px;color:var(--mute)}
+.spacer{flex:1}
+.chip{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--mute)}
+.chip .d{width:8px;height:8px;border-radius:50%;background:#51607c}
+.chip.on{color:var(--green);border-color:rgba(52,211,153,.45)}.chip.on .d{background:var(--green);box-shadow:0 0 8px var(--green)}
+.chip.warn{color:var(--amber)}.chip.warn .d{background:var(--amber)}
+button{font:inherit;font-size:13px;font-weight:600;border:1px solid var(--line);color:var(--text);background:rgba(255,255,255,.06);padding:9px 14px;border-radius:10px;cursor:pointer;transition:.15s}
+button:hover:not(:disabled){background:rgba(255,255,255,.13);transform:translateY(-1px)}
+button:disabled{opacity:.35;cursor:not-allowed}
+button.pri{background:linear-gradient(135deg,#0ea5e9,#6366f1);border-color:transparent;color:#fff}
+button.big{padding:13px 18px;font-size:14px;width:100%}
+select,input[type=text],textarea{width:100%;background:rgba(0,0,0,.32);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:10px 12px;font:inherit;font-size:13.5px;outline:none}
+select:focus,input:focus,textarea:focus{border-color:var(--accent)}
+textarea{resize:vertical;min-height:84px}
+main{padding:18px 22px;max-width:1500px;margin:auto;display:grid;gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;backdrop-filter:blur(8px)}
+.card h2{margin:0 0 12px;font-size:12px;text-transform:uppercase;letter-spacing:.9px;color:var(--accent);display:flex;gap:8px;align-items:center}
+.card h2 small{color:var(--mute);text-transform:none;letter-spacing:0;font-weight:500}
+.conn{display:grid;grid-template-columns:1.2fr .9fr 1.4fr auto;gap:12px;align-items:end}
+.conn label{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.7px;display:block;margin-bottom:5px}
+.row{display:flex;gap:8px}
+@media(max-width:1100px){.conn{grid-template-columns:1fr 1fr}}
+.cols{display:grid;grid-template-columns:1.05fr 1fr 1.15fr;gap:16px;align-items:start}
+@media(max-width:1200px){.cols{grid-template-columns:1fr}}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tabs button{flex:1;padding:8px}
+.tabs button.act{background:rgba(255,255,255,.14);border-color:var(--accent);color:#fff}
+.opt{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.opt label{border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:12.5px;cursor:pointer;display:block;background:rgba(255,255,255,.03)}
+.opt label b{display:block;font-size:13px;margin-bottom:2px}
+.opt label span{color:var(--mute);font-size:11.5px}
+.opt input{display:none}
+.opt label:has(input:checked){border-color:var(--accent);background:rgba(56,189,248,.1);box-shadow:0 0 0 1px var(--accent) inset}
+.slots{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.slot{font-family:var(--mono);font-size:12px;padding:5px 7px;border-radius:7px;background:rgba(0,0,0,.35);border:1px solid var(--line);text-align:center;min-width:48px}
+.slot small{display:block;color:var(--mute);font-size:9.5px}
+.slot.f{color:var(--amber)}
+.note{font-size:12px;color:var(--mute);line-height:1.5}
+.heat{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}
+.heat i{font-style:normal;font-family:var(--mono);font-size:11.5px;padding:6px 7px;border-radius:7px;color:#06101f;font-weight:700;min-width:54px;text-align:center}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:12px}
+.tile{background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:10px;padding:9px 11px}
+.tile .k{font-size:10px;color:var(--mute);text-transform:uppercase;letter-spacing:.6px}.tile .v{font-size:20px;font-weight:700;margin-top:2px}
+#inbox{display:grid;gap:10px;max-height:640px;overflow:auto;padding-right:2px}
+.msg{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.03);animation:pop .35s}
+@keyframes pop{from{transform:translateY(8px) scale(.98);opacity:0}to{transform:none;opacity:1}}
+.msg.ok{border-color:rgba(52,211,153,.45);background:linear-gradient(180deg,rgba(52,211,153,.09),rgba(255,255,255,.02))}
+.msg.bad{border-color:rgba(248,113,113,.6);background:linear-gradient(180deg,rgba(248,113,113,.14),rgba(255,255,255,.02))}
+.msg .top{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--mute);margin-bottom:6px;flex-wrap:wrap}
+.badge{font-weight:800;font-size:11px;padding:3px 9px;border-radius:6px;letter-spacing:.5px}
+.badge.ok{background:rgba(52,211,153,.18);color:var(--green)}.badge.bad{background:rgba(248,113,113,.2);color:var(--red)}
+.bigtxt{font-size:22px;font-weight:600;word-break:break-word}
+.nums{display:flex;gap:8px;flex-wrap:wrap}
+.nums b{font-family:var(--mono);font-size:24px;background:rgba(0,0,0,.3);padding:4px 11px;border-radius:9px}
+.checks{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.chk{font-size:11px;font-family:var(--mono);padding:2px 7px;border-radius:5px;border:1px solid var(--line)}
+.chk.y{color:var(--green)}.chk.n{color:var(--red);border-color:rgba(248,113,113,.5)}
+.empty{color:var(--mute);text-align:center;padding:30px 10px;font-size:13px}
+#term{font-family:var(--mono);font-size:12px;max-height:150px;overflow:auto;line-height:1.65}
+#term .err{color:var(--red)}#term .t{color:var(--mute)}
+svg text{font-family:'Segoe UI',sans-serif}
+.alert-bar{display:none;align-items:center;justify-content:space-between;gap:14px;padding:13px 18px;border-radius:12px;border:1px solid rgba(248,113,113,.7);background:linear-gradient(90deg,rgba(185,28,28,.28),rgba(127,29,29,.18));color:#fecaca}
+.alert-bar.show{display:flex}
+.alert-bar b{color:#fff}
+#toast{position:fixed;right:20px;bottom:20px;padding:11px 16px;border-radius:10px;background:#2a1214;border:1px solid var(--red);color:#fecaca;font-size:13px;opacity:0;transform:translateY(10px);transition:.25s;pointer-events:none;max-width:420px;z-index:60}
+#toast.show{opacity:1;transform:none}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo" id="logo">?</div>
+  <div><h1>HSDA Console <span style="color:var(--mute);font-weight:500" id="who">- no token</span></h1>
+  <div class="sub">Send and receive through your hardware token &middot; keys never leave the ESP32</div></div>
+  <div class="spacer"></div>
+  <span class="chip" id="cTok"><span class="d"></span><span>token</span></span>
+  <span class="chip" id="cWifi"><span class="d"></span><span>Wi-Fi</span></span>
+  <span class="chip" id="cRel"><span class="d"></span><span>relay</span></span>
+</header>
+
+<main>
+  <section class="alert-bar" id="tamperBar">
+    <div><b>&#9888; INTRUSION / TAMPER QUARANTINED:</b> <span id="tamperMsg">Corrupted packet blocked by hardware token.</span></div>
+    <button onclick="$('#tamperBar').classList.remove('show')" style="padding:6px 12px;font-size:12px">Acknowledge</button>
+  </section>
+  <section class="card">
+    <div class="conn">
+      <div><label>Token (USB serial)</label>
+        <div class="row"><select id="ports"></select><button id="bScan" title="Probe every COM port for an HSDA token">Auto-detect</button></div></div>
+      <div><label>Connection</label>
+        <div class="row"><button class="pri" id="bConn">Connect</button><button id="bDis" disabled>Disconnect</button></div></div>
+      <div><label>Relay (Raspberry Pi)</label>
+        <div class="row"><input type="text" id="relay" value="http://10.42.0.1:5000"><button id="bRelay">Set</button><button id="bDash">Dashboard</button></div></div>
+      <div><label>No hardware?</label>
+        <div class="row"><select id="simNode" style="width:70px"><option>A</option><option>B</option></select><button id="bSim">Software token</button><button id="bKeys" title="Pick keys_A.json / keys_B.json">Load keys...</button><input type="file" id="fKeys" accept=".json" multiple hidden></div></div>
+    </div>
+  </section>
+
+  <div class="cols">
+    <!-- SEND -->
+    <section class="card">
+      <h2>Transmit <small>encrypted on the token, not on this PC</small></h2>
+      <div class="tabs" id="tabs">
+        <button data-k="text" class="act">Text</button><button data-k="value">Sensor value</button><button data-k="line">Data line</button>
+      </div>
+      <div id="inText"><textarea id="tText" placeholder="Type a secret message...">vaishnav hoysala</textarea></div>
+      <div id="inValue" hidden><input type="text" id="tValue" value="72" placeholder="e.g. 72 or -15"></div>
+      <div id="inLine" hidden><textarea id="tLine" placeholder="e.g. 72, 15, -4, 88, 91">72, 15, -4, 88, 91</textarea>
+        <div class="note">Whole numbers between -32768 and 32768, separated by commas or spaces.</div></div>
+
+      <div class="note" style="margin-top:10px"><b>What the token will encrypt</b> &middot; each packet = 4 data slots</div>
+      <div class="slots" id="slots"></div>
+
+      <div class="opt">
+        <label><input type="radio" name="ver" value="2" checked><b>v2 Hardened</b><span>8-slot random ciphertext + HMAC + sequence</span></label>
+        <label><input type="radio" name="ver" value="1"><b>v1 Baseline</b><span>6-slot matrix, linear signature only</span></label>
+        <label><input type="radio" name="hold" value="0" checked><b>Send now</b><span>relay forwards to the peer at once</span></label>
+        <label><input type="radio" name="hold" value="1"><b>Hold at relay</b><span>wait so the relay can add / scale</span></label>
+      </div>
+      <button class="pri big" id="bSend" disabled>Encrypt &amp; send &#10148;</button>
+      <div class="row" style="margin-top:8px;flex-wrap:wrap">
+        <button id="dSum" disabled style="flex:1">Demo: 72 &amp; -15 (hold)</button>
+        <button id="dAtk" disabled style="flex:1">Demo: attack target</button>
+      </div>
+
+      <div class="note" style="margin-top:16px"><b>Last ciphertext leaving the token</b> <span id="encInfo"></span></div>
+      <div class="heat" id="heat"><span class="note">nothing sent yet</span></div>
+    </section>
+
+    <!-- CHANNEL -->
+    <section class="card">
+      <h2>Secure channel <small>live</small></h2>
+      <svg id="svg" viewBox="0 0 420 210" width="100%">
+        <defs><linearGradient id="gg" x1="0" x2="1"><stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#a78bfa"/></linearGradient></defs>
+        <g stroke="#2b3b5c" stroke-width="2" stroke-dasharray="5 6"><line x1="90" y1="100" x2="170" y2="100"/><line x1="250" y1="100" x2="330" y2="100"/></g>
+        <g><rect x="20" y="65" width="70" height="70" rx="12" fill="#10253a" stroke="var(--accent)" stroke-width="1.5"/><text x="55" y="95" text-anchor="middle" fill="#e6edf9" font-size="13" font-weight="700">THIS</text><text x="55" y="112" text-anchor="middle" fill="#8b9bb8" font-size="10">token</text><text id="meL" x="55" y="127" text-anchor="middle" fill="var(--accent)" font-size="11" font-weight="700">-</text></g>
+        <g><circle cx="210" cy="100" r="40" fill="#161a3a" stroke="url(#gg)" stroke-width="2.5"/><text x="210" y="96" text-anchor="middle" fill="#c4b5fd" font-size="11" font-weight="700">RELAY</text><text x="210" y="111" text-anchor="middle" fill="#8b9bb8" font-size="9.5">Pi 4 - no keys</text></g>
+        <g><rect x="330" y="65" width="70" height="70" rx="12" fill="#14203a" stroke="#2f4a7d"/><text x="365" y="95" text-anchor="middle" fill="#e6edf9" font-size="13" font-weight="700">PEER</text><text x="365" y="112" text-anchor="middle" fill="#8b9bb8" font-size="10">token</text><text id="peL" x="365" y="127" text-anchor="middle" fill="#9fb4d8" font-size="11" font-weight="700">-</text></g>
+        <text x="210" y="175" text-anchor="middle" fill="#8b9bb8" font-size="11" id="chanNote">idle</text>
+        <g id="fl"></g>
+      </svg>
+      <div class="tiles">
+        <div class="tile"><div class="k">Sent</div><div class="v" id="sSent">0</div></div>
+        <div class="tile"><div class="k">Verified</div><div class="v" id="sOk" style="color:var(--green)">0</div></div>
+        <div class="tile"><div class="k">Rejected</div><div class="v" id="sBad" style="color:var(--red)">0</div></div>
+        <div class="tile"><div class="k">Encrypt</div><div class="v" id="sEnc">-</div></div>
+        <div class="tile"><div class="k">Decrypt</div><div class="v" id="sDec">-</div></div>
+        <div class="tile"><div class="k">Packet</div><div class="v" id="sBytes">-</div></div>
+      </div>
+      <div class="note" style="margin-top:14px;line-height:1.6">
+        <b>How to read this:</b> whatever you type is turned into a number vector and encrypted <b>inside the ESP32</b>.
+        The relay only ever sees the colored numbers on the left. When a packet arrives for you, the token decrypts it,
+        checks the integrity signature (and for v2 the HMAC and sequence number) and only then shows it in your inbox.
+      </div>
+    </section>
+
+    <!-- INBOX -->
+    <section class="card">
+      <h2>Inbox <small>verified by the token before display</small></h2>
+      <div id="inbox"><div class="empty">Nothing received yet.<br>Messages sent to this node appear here.</div></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Token log</h2><div id="term"></div>
+  </section>
+</main>
+<div id="toast"></div>
+
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(p,b){
+  let r;
+  try{r=await fetch(p,{method:b?'POST':'GET',headers:{'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined})}
+  catch(e){throw new Error('The HSDA Console background process is not running - close this window and start HSDA-Console.exe again')}
+  const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||r.statusText); return j;
+}
+function toast(m){const t=$('#toast');t.textContent=m;t.className='show';clearTimeout(toast.h);toast.h=setTimeout(()=>t.className='',3600)}
+let kind='text', since=0, ST={mode:'none',info:{},stats:{}}, ver=2;
+const REASON={MAC_FAIL:'HMAC mismatch - the ciphertext was modified on the way',REPLAY:'Replay - this packet\'s sequence number was already used',
+  S_MISMATCH:'Integrity signature S failed after decryption',BAD_FORMAT:'Malformed packet'};
+
+// ---------- connection
+async function loadPorts(){
+  try{const r=await api('/api/ports');const sel=$('#ports'),cur=sel.value;
+    sel.innerHTML=r.ports.length?r.ports.map(p=>`<option value="${esc(p.device)}">${esc(p.device)} - ${esc(p.desc)}</option>`).join(''):'<option value="">no serial ports found</option>';
+    if(cur)sel.value=cur;
+    $('#bSim').title=`keys_A: ${r.keys.A?'found':'missing'}, keys_B: ${r.keys.B?'found':'missing'}`}catch(e){}
+}
+$('#bScan').onclick=async()=>{
+  $('#bScan').textContent='Scanning...';$('#bScan').disabled=true;
+  try{const r=await api('/api/scan',{});
+    if(!r.found.length)toast('No HSDA token answered. Check USB / that main.py is running.');
+    else{$('#ports').value=r.found[0].device;await connect({port:r.found[0].device})}}
+  catch(e){toast(e.message)}
+  $('#bScan').textContent='Auto-detect';$('#bScan').disabled=false;
+};
+async function connect(b){try{await api('/api/relay',{url:$('#relay').value});await api('/api/connect',b)}catch(e){toast(e.message)}}
+$('#bConn').onclick=()=>{const p=$('#ports').value;p?connect({port:p}):toast('Pick a COM port first')};
+$('#bKeys').onclick=()=>$('#fKeys').click();
+$('#fKeys').onchange=async e=>{
+  for(const f of e.target.files){try{const k=JSON.parse(await f.text());const r=await api('/api/keys',{keys:k});toast('Loaded keys for node '+r.node)}catch(err){toast('Could not use '+f.name+': '+err.message)}}
+  e.target.value='';loadPorts()};
+$('#bSim').onclick=()=>connect({sim:true,node:$('#simNode').value});
+$('#bDis').onclick=()=>api('/api/disconnect',{});
+$('#bRelay').onclick=async()=>{try{await api('/api/relay',{url:$('#relay').value});toast('Relay set')}catch(e){toast(e.message)}};
+$('#bDash').onclick=()=>window.open($('#relay').value,'_blank');
+
+// ---------- compose
+$('#tabs').onclick=e=>{const k=e.target.dataset.k;if(!k)return;kind=k;
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('act',b.dataset.k===k));
+  $('#inText').hidden=k!=='text';$('#inValue').hidden=k!=='value';$('#inLine').hidden=k!=='line';preview()};
+['tText','tValue','tLine'].forEach(i=>$('#'+i).addEventListener('input',preview));
+document.querySelectorAll('input[name=ver]').forEach(r=>r.onchange=()=>ver=+r.value);
+function payload(){return kind==='text'?$('#tText').value:kind==='value'?$('#tValue').value:$('#tLine').value}
+function chunksOf(){
+  const p=payload();
+  if(kind==='text'){let s=[...p].map(c=>{const n=c.codePointAt(0);return n>=32&&n<=126?c:'?'}).join('').slice(0,600);const L=s.length;s=s.padEnd(Math.ceil(L/3)*3,' ');
+    const out=[];for(let i=0;i<s.length;i+=3)out.push({v:[-1000,s.charCodeAt(i),s.charCodeAt(i+1),s.charCodeAt(i+2)],t:[ 'text-flag',s[i],s[i+1],s[i+2]]});return out}
+  const nums=kind==='value'?[p.trim()]:p.split(/[\s,;]+/).filter(Boolean);
+  const out=[];for(let i=0;i<nums.length;i+=4){const v=nums.slice(i,i+4).map(Number);while(v.length<4)v.push(0);out.push({v,t:null})}return out;
+}
+function preview(){
+  const cs=chunksOf().slice(0,6);
+  $('#slots').innerHTML=cs.length?cs.map((c,i)=>c.v.map((x,j)=>`<div class="slot ${j===0&&c.t?'f':''}">${isNaN(x)?'NaN':x}<small>${c.t?(j===0?'text flag':JSON.stringify(c.t[j]).slice(1,-1)||'sp'):'g'+(j+1)}</small></div>`).join('')+'<div style="width:100%;height:0"></div>').join(''):'<span class="note">nothing to send</span>';
+  if(chunksOf().length>6)$('#slots').innerHTML+='<span class="note">... '+(chunksOf().length-6)+' more packets</span>';
+}
+async function send(b){
+  try{await api('/api/send',b)}catch(e){toast(e.message)}
+}
+$('#bSend').onclick=()=>send({kind,payload:payload(),ver,hold:+document.querySelector('input[name=hold]:checked').value});
+$('#dSum').onclick=async()=>{await send({kind:'value',payload:'72',ver,hold:1});await send({kind:'value',payload:'-15',ver,hold:1});toast('Sent 72 and -15 held. On the relay dashboard: select both, Add. The peer should show 57.')};
+$('#dAtk').onclick=()=>send({kind:'text',payload:'transfer 100 to alice',ver,hold:0});
+
+// ---------- events
+const fl=$('#fl');
+function fly(from,to,color){
+  const P={me:55,relay:210,peer:365};const c=document.createElementNS('http://www.w3.org/2000/svg','circle');
+  c.setAttribute('r',6);c.setAttribute('cy',100);c.setAttribute('fill',color);fl.appendChild(c);const t0=performance.now();
+  (function s(t){const p=Math.min(1,(t-t0)/800);c.setAttribute('cx',P[from]+(P[to]-P[from])*p);p<1?requestAnimationFrame(s):c.remove()})(t0);
+}
+function heat(c,ver){
+  $('#heat').innerHTML=c.map(x=>`<i style="background:hsl(${Math.round(x/65537*360)} 75% 62%)">${x}</i>`).join('');
+}
+function alarm(){document.body.classList.remove('alarm');void document.body.offsetWidth;document.body.classList.add('alarm');
+  try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.type='square';o.frequency.value=220;o.connect(g);g.connect(a.destination);g.gain.value=.05;o.start();o.stop(a.currentTime+.25)}catch(e){}}
+function term(t,cls){const d=document.createElement('div');d.innerHTML=`<span class="t">${new Date().toLocaleTimeString()}</span> <span class="${cls||''}">${esc(t)}</span>`;$('#term').prepend(d);while($('#term').children.length>120)$('#term').lastChild.remove()}
+function chk(name,v){return v==null?'':`<span class="chk ${v?'y':'n'}">${v?'&#10004;':'&#10008;'} ${name}</span>`}
+function card(e){
+  const who=`from ${esc(e.f||'?')} &middot; v${e.ver} &middot; ${e.op==='agg'?'relay-computed':e.op==='fwd'?'forwarded':esc(e.op||'')}`;
+  const c=e.checks||{};const checks=`<div class="checks">${chk('signature S',c.S)}${chk('HMAC',c.mac)}${chk('sequence',c.seq)}</div>`;
+  const dec=e.dec_us!=null?` &middot; decrypted in ${(e.dec_us/1000).toFixed(2)} ms`:'';
+  if(!e.ok)return `<div class="msg bad"><div class="top"><span class="badge bad">TAMPER DETECTED</span>${who}${dec}</div>
+    <div style="font-size:14px;font-weight:600">${esc(REASON[e.reason]||e.reason||'verification failed')}</div>${checks}
+    <div class="note" style="margin-top:6px">The token refused to show the data.</div></div>`;
+  let body;
+  if(e.type==='text')body=`<div class="bigtxt">&ldquo;${esc(e.text)}&rdquo;</div>`;
+  else{
+    body=`<div class="nums">${e.values.map(v=>`<b>${v}</b>`).join('')}</div>`;
+    if(e.op==='agg'&&e.cnt>1&&e.values.length<=4)body+=`<div class="note" style="margin-top:8px">Aggregate of <b>${e.cnt}</b> readings &rarr; average per slot: ${e.values.map(v=>(v/e.cnt).toFixed(2)).join(', ')}</div>`;
+    if(e.op==='agg'&&e.cnt<=1)body+=`<div class="note" style="margin-top:8px">Relay-scaled value</div>`;
+  }
+  const hint=e.op==='agg'?`<div class="note" style="margin-top:6px">Aggregated results are protected by the linear signature S only (an HMAC cannot survive addition).</div>`:'';
+  return `<div class="msg ok"><div class="top"><span class="badge ok">VERIFIED</span>${who}${dec}</div>${body}${checks}${hint}</div>`;
+}
+async function poll(){
+  try{
+    const r=await api('/api/events?since='+since);ST=r.state;
+    if(!poll.init){poll.init=1;$('#relay').value=ST.relay}
+    r.events.forEach(e=>{since=Math.max(since,e.id);
+      if(e.kind==='inbox'){const box=$('#inbox');if(box.querySelector('.empty'))box.innerHTML='';box.insertAdjacentHTML('afterbegin',card(e));
+        fly('relay','me',e.ok?'#34d399':'#f87171');$('#chanNote').textContent=e.ok?'packet verified':'TAMPER DETECTED';
+        if(!e.ok){alarm();$('#tamperMsg').textContent=`${REASON[e.reason]||e.reason||'Verification failed'} (from ${e.f||'?'}, v${e.ver}) — payload dropped & quarantined.`;$('#tamperBar').classList.add('show')}term(e.ok?`RX verified (${e.type})`:`RX rejected: ${e.reason}`,e.ok?'':'err')}
+      else if(e.kind==='tx'){heat(e.c,e.ver);fly('me','relay','#38bdf8');$('#chanNote').textContent=`chunk ${e.i+1}/${e.n} encrypted (${e.ver===2?'v2':'v1'}, ${e.c.length} slots)`;
+        $('#encInfo').textContent=`- ${(e.enc_us/1000).toFixed(2)} ms, ${e.bytes} bytes on the wire`}
+      else if(e.kind==='sent')term(`sent "${e.preview}" as ${e.n} packet(s)${e.hold?' (held at relay)':''}`);
+      else if(e.kind==='log')term(e.text,e.level==='err'?'err':'');
+      else if(e.kind==='status')term('token: node '+e.info.node+', fw '+e.info.fw);
+    });
+    render();
+  }catch(err){$('#cTok').className='chip';}
+}
+function set(id,on,txt,warn){const c=$(id);c.className='chip'+(on?' on':warn?' warn':'');if(txt)c.lastElementChild.textContent=txt}
+function render(){
+  const i=ST.info||{},conn=ST.mode!=='none',node=i.node;
+  document.body.classList.toggle('nodeB',node==='B');
+  $('#logo').textContent=node||'?';$('#who').textContent=conn?`- Node ${node||'?'} (${ST.port})`:'- no token';
+  $('#meL').textContent=node?'Node '+node:'-';$('#peL').textContent=i.peer?'Node '+i.peer:'-';
+  set('#cTok',conn&&!!node,conn?(ST.mode==='sim'?'software token':'token '+(node||'...')):'no token',conn);
+  set('#cWifi',conn&&!!i.wifi,i.wifi?('Wi-Fi '+(i.ip||'')):'Wi-Fi',false);
+  set('#cRel',ST.relay_up,ST.relay_up?'relay online':'relay offline',false);$('#cRel').title=ST.relay_up?'':(ST.relay_err||'checking...');
+  $('#bConn').disabled=conn;$('#bDis').disabled=!conn;$('#bSend').disabled=!conn||!node;$('#dSum').disabled=!conn||!node;$('#dAtk').disabled=!conn||!node;
+  $('#bSend').textContent=ST.busy?'Sending...':'Encrypt & send ➤';
+  const s=ST.stats;$('#sSent').textContent=s.sent;$('#sOk').textContent=s.verified;$('#sBad').textContent=s.rejected;
+  $('#sEnc').textContent=s.enc_us!=null?(s.enc_us/1000).toFixed(2)+' ms':'-';
+  $('#sDec').textContent=s.dec_us!=null?(s.dec_us/1000).toFixed(2)+' ms':'-';
+  $('#sBytes').textContent=s.bytes!=null?s.bytes+' B':'-';
+}
+loadPorts();preview();setInterval(poll,600);setInterval(loadPorts,6000);poll();
+</script>
+</body>
+</html>

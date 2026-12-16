@@ -1,0 +1,1 @@
+{"ssid": "HSDA-Net", "password": "hsda12345", "pi": "10.42.0.1", "port": 5000, "led_kind": "neopixel", "led_pin": 48, "poll_ms": 400}
